@@ -1,0 +1,31 @@
+Title: Common Factors That Influence the Quality of Information Retrieval Systems
+
+Query Formulation
+The way users formulate their queries has a direct impact on retrieval performance. Poorly defined search terms often lead to irrelevant results, while well-structured queries increase precision and recall.
+
+Document Representation
+Documents can be represented using bag-of-words models, term frequency vectors, embeddings, or hybrid representations. The choice of representation affects indexing efficiency and retrieval accuracy.
+
+Tokenization Rules
+Different languages and domains require different tokenization strategies. For example, splitting hyphenated words, handling numerical expressions, and separating punctuation can significantly change the number of extracted tokens.
+
+Stopword Removal
+Many retrieval systems remove frequent function words such as “the,” “is,” or “of.” This helps reduce index size and noise, although in some domains stopwords may carry important meaning.
+
+Stemming and Morphological Variants
+Stemming reduces words to their base form, allowing the retrieval system to match related terms such as “running,” “runs,” and “run.” Incorrect stemming, however, can introduce ambiguity.
+
+Indexing Strategy
+Systems can use standard inverted indexes, positional indexes, or compressed indexes. The choice depends on storage limitations, retrieval speed requirements, and query complexity.
+
+Ranking Algorithms
+Algorithms such as TF-IDF, BM25, and neural-based ranking models determine how documents are scored and ordered. Ranking is one of the most important components of modern retrieval systems.
+
+Data Quality and Noise
+Duplicates, incomplete metadata, spelling errors, and inconsistent formatting can reduce retrieval effectiveness. Preprocessing pipelines are often used to clean and normalize the data.
+
+Scalability and Infrastructure
+Large-scale retrieval systems rely on distributed computation, multi-node storage, caching layers, and memory-optimized data structures to handle millions or billions of queries per day.
+
+User Interaction and Feedback
+Modern search systems learn from user clicks, dwell time, reformulated queries, and historical patterns. Feedback signals help refine ranking and improve relevance over time.
