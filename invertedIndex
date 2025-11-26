@@ -1,0 +1,213 @@
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include <unordered_map>
+#include <cctype>
+
+using namespace std;
+
+string stem(const string &w) {
+    string s = w;
+    int n = s.size();
+    if (n <= 2) return s;
+
+    // handle "ies" -> "y" (studies -> study)
+    if (n > 3 && s.substr(n-3) == "ies") {
+        s = s.substr(0, n-3) + "y";
+        return s;
+    }
+
+    // remove common suffixes
+    if (n > 4 && s.substr(n-3) == "ing") {
+        s = s.substr(0, n-3);
+        // running -> run (handle double consonant)
+        if (s.size() >= 2 && s.back() == s[s.size()-2]) {
+            s.pop_back();
+        }
+        if (s.size() == 0) s = "ing";
+        return s;
+    }
+
+    if (n > 3 && s.substr(n-2) == "ed") {
+        s = s.substr(0, n-2);
+        if (s.size() >= 2 && s.back() == s[s.size()-2]) s.pop_back();
+        if (s.size() == 0) s = "ed";
+        return s;
+    }
+
+    if (n > 3 && s.substr(n-2) == "es") {
+        // guesses: boxes -> box, buses -> bus
+        s = s.substr(0, n-2);
+        return s;
+    }
+
+    // trailing 's' (but avoid removing from words like "is", "us", "as")
+    if (n > 2 && s.back() == 's') {
+        char prev = s[s.size()-2];
+        // if previous is vowel maybe keep (simple heuristic)
+        if (!(prev == 'i' || prev == 'u' || prev == 'a')) {
+            s.pop_back();
+        }
+        // special: if becomes ending with "ie" -> change to "y" (rare)
+        if (s.size() > 1 && s.substr(s.size()-2) == "ie") {
+            s = s.substr(0, s.size()-2) + "y";
+        }
+        return s;
+    }
+
+    // remove common adverb/adjective suffix "ly"
+    if (n > 3 && s.substr(n-2) == "ly") {
+        s = s.substr(0, n-2);
+        return s;
+    }
+
+    // comparative/superlative: er, est
+    if (n > 3 && (s.substr(n-2) == "er" || s.substr(n-3) == "est")) {
+        if (s.substr(n-2) == "er") s = s.substr(0, n-2);
+        else s = s.substr(0, n-3);
+        return s;
+    }
+
+    return s;
+}
+
+// tokenize into alnum sequences (lowercased) and then stem
+vector<string> tokenize_and_stem(const string &txt) {
+    vector<string> out;
+    string cur = "";
+    for(char ch : txt) {
+        unsigned char c = ch;
+        if (isalnum(c)) {
+            cur.push_back(tolower(c));
+        } else {
+            if(!cur.empty()) {
+                out.push_back(stem(cur));
+                cur.clear();
+            }
+        }
+    }
+    if(!cur.empty()) out.push_back(stem(cur));
+    return out;
+}
+
+struct Posting {
+    int docId;
+    int tf;
+};
+
+unordered_map<string, vector<Posting>> invertedIndex;
+
+void addToIndex(int docId, const vector<string> &tokens) {
+    unordered_map<string,int> freq;
+    for(const string &t : tokens) {
+        if(t.empty()) continue;
+        freq[t]++;
+    }
+
+    for(auto &p : freq) {
+        invertedIndex[p.first].push_back({docId, p.second});
+    }
+}
+
+struct TreeNode {
+    vector<string> keys;        // for leaf nodes: the terms
+    vector<TreeNode*> child;    // for internal nodes: children
+    bool leaf = true;
+    TreeNode() {}
+};
+
+TreeNode* buildTree(const vector<string> &terms, int width=4) {
+    if(terms.empty()) return nullptr;
+    int n = (int)terms.size();
+    TreeNode* node = new TreeNode();
+
+    if(n <= width) {
+        node->leaf = true;
+        node->keys = terms;
+        return node;
+    }
+
+    node->leaf = false;
+
+    for(int i = 0; i < n; i += width) {
+        int end = min(i + width, n);
+        vector<string> slice(terms.begin() + i, terms.begin() + end);
+        node->child.push_back(buildTree(slice, width));
+    }
+    return node;
+}
+
+// nicer ASCII printing with branch characters
+void printTree(TreeNode* node, const string &prefix = "", bool isLast = true) {
+    if(!node) return;
+    cout << prefix;
+    if (!prefix.empty()) cout << (isLast ? "└─ " : "├─ ");
+    if(node->leaf) {
+        cout << "[ ";
+        for(size_t i=0;i<node->keys.size();i++) {
+            cout << node->keys[i];
+            if(i+1!=node->keys.size()) cout << ", ";
+        }
+        cout << " ]\n";
+    } else {
+        cout << "[...]\n";
+        for(size_t i=0;i<node->child.size();i++) {
+            printTree(node->child[i], prefix + (isLast ? "   " : "│  "), i+1==node->child.size());
+        }
+    }
+}
+
+int main() {
+    vector<string> fileNames = {
+        "data/Document1.txt",
+        "data/Document2.txt",
+        "data/Document3.txt"
+    };
+
+    // read docs, tokenize+stem, add to index
+    for(int i=0; i<fileNames.size(); i++){
+        ifstream fin(fileNames[i]);
+        if(!fin){
+            cerr << "File not found: " << fileNames[i] << endl;
+            return 1;
+        }
+        stringstream ss; ss << fin.rdbuf();
+        vector<string> tokens = tokenize_and_stem(ss.str());
+        addToIndex(i+1, tokens);
+    }
+
+    // extract and sort vocabulary
+    vector<string> terms;
+    terms.reserve(invertedIndex.size());
+    for(auto &p : invertedIndex) terms.push_back(p.first);
+    sort(terms.begin(), terms.end());
+
+    // print inverted index (alphabetical)
+    cout << "================ Inverted Index (alphabetical, TF) ================\n\n";
+    for(const string &t : terms) {
+        cout << t << " -> [ ";
+        auto &plist = invertedIndex[t];
+        // sort postings by docId (optional)
+        sort(plist.begin(), plist.end(), [](const Posting &a, const Posting &b){
+            return a.docId < b.docId;
+        });
+        for(size_t i=0;i<plist.size();i++){
+            cout << "(doc" << plist[i].docId << ", tf=" << plist[i].tf << ")";
+            if(i+1 != plist.size()) cout << ", ";
+            cout << " ";
+        }
+        cout << "]\n";
+    }
+
+    cout << "\nIndexed " << terms.size() << " terms across " << fileNames.size() << " documents.\n\n";
+
+    // build ASCII tree
+    TreeNode* root = buildTree(terms, 6);
+    cout << "=== B-TREE ASCII ART ===\n\n";
+    printTree(root);
+
+    return 0;
+}
